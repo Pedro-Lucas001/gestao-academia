@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-iron-bg: #09090b;
+  --color-iron-card: #18181b;
+  --color-iron-border: #27272a;
+  --color-iron-accent: #f97316;
+  --color-iron-success: #22c55e;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #09090b;
+  color: #f4f4f5;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}

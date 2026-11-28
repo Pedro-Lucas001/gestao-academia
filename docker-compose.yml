@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ironfit-db
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ironfit
+      POSTGRES_PASSWORD: ironfit_dev
+      POSTGRES_DB: ironfit
+    volumes:
+      - ironfit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ironfit -d ironfit"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ironfit_pgdata:
