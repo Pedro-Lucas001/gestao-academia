@@ -24,7 +24,7 @@ app.use(
       callback(new Error('Origem não permitida pela política CORS.'));
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
@@ -65,6 +65,11 @@ app.use('/api/lgpd', lgpdRateLimiter, lgpdRouter);
 
 app.use(errorHandler);
 
-app.listen(env.port, () => {
-  console.log(`IronFit API rodando na porta ${env.port}`);
-});
+if (!env.isServerless) {
+  app.listen(env.port, () => {
+    console.log(`IronFit API rodando na porta ${env.port}`);
+  });
+}
+
+export { app };
+export default app;

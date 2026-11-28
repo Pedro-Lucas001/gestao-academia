@@ -1,12 +1,23 @@
-const rawOrigins = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+const rawOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGIN]
+  .filter(Boolean)
+  .join(',');
+
+const corsOrigins = Array.from(
+  new Set(
+    (rawOrigins || 'http://localhost:5173')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/$/, ''))
+      .filter(Boolean),
+  ),
+);
 
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(process.env.PORT ?? 3333),
-  corsOrigins: rawOrigins
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  isServerless: Boolean(
+    process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME,
+  ),
+  corsOrigins,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
 };
 

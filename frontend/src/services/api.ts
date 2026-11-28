@@ -45,7 +45,8 @@ export interface RegisterPayload {
 }
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/$/, '') || 'http://localhost:3333';
+  import.meta.env.VITE_API_URL?.trim().replace(/\/$/, '') ||
+  'http://localhost:3333';
 
 async function requestJson<T>(
   path: string,
