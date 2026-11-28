@@ -18,16 +18,14 @@ const configuredOrigins = [process.env.FRONTEND_URL, process.env.CORS_ORIGIN]
   .map(normalizeOrigin)
   .filter(Boolean);
 
-const defaultDevOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+const defaultAllowedOrigins = [
+  'https://frontend-six-roan-40.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
 
 const corsOrigins = Array.from(
-  new Set(
-    configuredOrigins.length > 0
-      ? nodeEnv !== 'production'
-        ? [...configuredOrigins, ...defaultDevOrigins]
-        : configuredOrigins
-      : defaultDevOrigins,
-  ),
+  new Set([...defaultAllowedOrigins, ...configuredOrigins]),
 );
 
 export const env = {

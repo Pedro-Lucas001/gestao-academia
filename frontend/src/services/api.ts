@@ -44,15 +44,25 @@ export interface RegisterPayload {
   privacyVersion?: string;
 }
 
+const RAW_API_URL = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.trim().replace(/\/$/, '') ||
-  'http://localhost:3333';
+  RAW_API_URL || (import.meta.env.DEV ? 'http://localhost:3333' : '');
+
+function getApiBaseUrl(): string {
+  if (!API_BASE_URL) {
+    throw new Error(
+      'A variável de ambiente VITE_API_URL não foi configurada na Vercel. Configure VITE_API_URL com a URL do backend e faça um novo deploy.',
+    );
+  }
+  return API_BASE_URL;
+}
 
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
   token?: string,
 ): Promise<T> {
+  const apiBaseUrl = getApiBaseUrl();
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
@@ -63,13 +73,13 @@ async function requestJson<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${apiBaseUrl}${path}`, {
       ...options,
       headers,
     });
   } catch {
     throw new Error(
-      `Não foi possível conectar à API (${API_BASE_URL}). Verifique se o backend está online e com CORS configurado.`,
+      `Não foi possível conectar à API (${apiBaseUrl}). Verifique se o backend está online e com CORS configurado.`,
     );
   }
 
@@ -112,12 +122,20 @@ export const api = {
   },
 
   async exportMyData(token: string): Promise<Blob> {
-    const response = await fetch(`${API_BASE_URL}/api/lgpd/export`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    const apiBaseUrl = getApiBaseUrl();
+    let response: Response;
+    try {
+      response = await fetch(`${apiBaseUrl}/api/lgpd/export`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch {
+      throw new Error(
+        `Não foi possível conectar à API (${apiBaseUrl}). Verifique se o backend está online e com CORS configurado.`,
+      );
+    }
 
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
