@@ -1,0 +1,258 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  VERY_ACTIVE
+  EXTRA_ACTIVE
+}
+
+enum FitnessGoal {
+  HYPERTROPHY
+  RECOMPOSITION
+  CUTTING
+  STRENGTH
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK_LATS
+  BACK_UPPER
+  FRONT_DELTS
+  SIDE_DELTS
+  REAR_DELTS
+  BICEPS
+  TRICEPS
+  QUADS
+  HAMSTRINGS
+  GLUTES
+  CALVES
+  ABS
+  FOREARMS
+}
+
+enum MovementPattern {
+  HORIZONTAL_PUSH
+  VERTICAL_PUSH
+  HORIZONTAL_PULL
+  VERTICAL_PULL
+  KNEE_DOMINANT
+  HIP_HINGE
+  ISOLATION_PUSH
+  ISOLATION_PULL
+  ISOLATION_LEGS
+  CORE
+}
+
+enum Equipment {
+  BARBELL
+  DUMBBELL
+  MACHINE
+  CABLE
+  BODYWEIGHT
+  SMITH
+  EZ_BAR
+}
+
+enum SessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
+  sex           Sex?
+  age           Int?
+  heightCm      Float?         @map("height_cm")
+  weightKg      Float?         @map("weight_kg")
+  activityLevel ActivityLevel? @map("activity_level")
+  goal          FitnessGoal?   @default(HYPERTROPHY)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  bodyMetrics     BodyMetric[]
+  consents        UserConsent[]
+  customExercises Exercise[]       @relation("UserCustomExercises")
+  workoutPlans    WorkoutPlan[]
+  workoutSessions WorkoutSession[]
+
+  @@map("users")
+}
+
+model UserConsent {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  termsVersion      String    @map("terms_version")
+  privacyVersion    String    @map("privacy_version")
+  healthDataConsent Boolean   @map("health_data_consent")
+  acceptedAt        DateTime  @default(now()) @map("accepted_at")
+  revokedAt         DateTime? @map("revoked_at")
+  ipAddress         String?   @map("ip_address")
+  userAgent         String?   @map("user_agent")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, acceptedAt(sort: Desc)])
+  @@map("user_consents")
+}
+
+model BodyMetric {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  recordedAt DateTime @default(now()) @map("recorded_at")
+  weightKg   Float    @map("weight_kg")
+  bodyFatPct Float?   @map("body_fat_pct")
+  waistCm    Float?   @map("waist_cm")
+  chestCm    Float?   @map("chest_cm")
+  armCm      Float?   @map("arm_cm")
+  thighCm    Float?   @map("thigh_cm")
+  notes      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, recordedAt(sort: Desc)])
+  @@map("body_metrics")
+}
+
+model Exercise {
+  id               String          @id @default(uuid()) @db.Uuid
+  slug             String          @unique
+  name             String
+  equipment        Equipment
+  primaryMuscle    MuscleGroup     @map("primary_muscle")
+  secondaryMuscles MuscleGroup[]   @default([]) @map("secondary_muscles")
+  movementPattern  MovementPattern @map("movement_pattern")
+  instructions     String?
+  isCustom         Boolean         @default(false) @map("is_custom")
+  createdByUserId  String?         @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at")
+
+  createdByUser    User?             @relation("UserCustomExercises", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  workoutExercises WorkoutExercise[]
+  setLogs          SetLog[]
+
+  @@index([primaryMuscle, movementPattern])
+  @@map("exercises")
+}
+
+model WorkoutPlan {
+  id               String   @id @default(uuid()) @db.Uuid
+  slug             String?  @unique
+  userId           String?  @map("user_id") @db.Uuid
+  name             String
+  description      String?
+  scientificNotes  String?  @map("scientific_notes")
+  daysPerWeek      Int      @map("days_per_week")
+  isTemplate       Boolean  @default(false) @map("is_template")
+  isActive         Boolean  @default(false) @map("is_active")
+  sourceTemplateId String?  @map("source_template_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user           User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceTemplate WorkoutPlan?     @relation("PlanClones", fields: [sourceTemplateId], references: [id], onDelete: SetNull)
+  clones         WorkoutPlan[]    @relation("PlanClones")
+  days           WorkoutDay[]
+  sessions       WorkoutSession[]
+
+  @@index([userId, isActive])
+  @@index([isTemplate])
+  @@map("workout_plans")
+}
+
+model WorkoutDay {
+  id       String  @id @default(uuid()) @db.Uuid
+  planId   String  @map("plan_id") @db.Uuid
+  name     String
+  dayOrder Int     @map("day_order")
+  notes    String?
+
+  plan      WorkoutPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+  sessions  WorkoutSession[]
+
+  @@index([planId, dayOrder])
+  @@map("workout_days")
+}
+
+model WorkoutExercise {
+  id           String  @id @default(uuid()) @db.Uuid
+  workoutDayId String  @map("workout_day_id") @db.Uuid
+  exerciseId   String  @map("exercise_id") @db.Uuid
+  order        Int
+  targetSets   Int     @map("target_sets")
+  repsMin      Int     @map("reps_min")
+  repsMax      Int     @map("reps_max")
+  restSeconds  Int     @default(90) @map("rest_seconds")
+  rpeTarget    Float?  @map("rpe_target")
+  notes        String?
+
+  workoutDay WorkoutDay @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  setLogs    SetLog[]
+
+  @@index([workoutDayId, order])
+  @@map("workout_exercises")
+}
+
+model WorkoutSession {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  planId       String?       @map("plan_id") @db.Uuid
+  workoutDayId String?       @map("workout_day_id") @db.Uuid
+  weekNumber   Int           @map("week_number")
+  year         Int
+  startedAt    DateTime      @default(now()) @map("started_at")
+  completedAt  DateTime?     @map("completed_at")
+  status       SessionStatus @default(IN_PROGRESS)
+  totalVolume  Float         @default(0) @map("total_volume")
+  notes        String?
+
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       WorkoutPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  workoutDay WorkoutDay?  @relation(fields: [workoutDayId], references: [id], onDelete: SetNull)
+  setLogs    SetLog[]
+
+  @@index([userId, year, weekNumber])
+  @@index([userId, workoutDayId, startedAt(sort: Desc)])
+  @@map("workout_sessions")
+}
+
+model SetLog {
+  id                String    @id @default(uuid()) @db.Uuid
+  sessionId         String    @map("session_id") @db.Uuid
+  exerciseId        String    @map("exercise_id") @db.Uuid
+  workoutExerciseId String?   @map("workout_exercise_id") @db.Uuid
+  setNumber         Int       @map("set_number")
+  weightKg          Float     @map("weight_kg")
+  reps              Int
+  rpe               Float?
+  isWarmup          Boolean   @default(false) @map("is_warmup")
+  isCompleted       Boolean   @default(true) @map("is_completed")
+  completedAt       DateTime? @default(now()) @map("completed_at")
+
+  session         WorkoutSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise        Exercise         @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  workoutExercise WorkoutExercise? @relation(fields: [workoutExerciseId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, exerciseId, setNumber])
+  @@map("set_logs")
+}
