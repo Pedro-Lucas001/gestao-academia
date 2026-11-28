@@ -23,20 +23,14 @@ const registerSchema = z.object({
     .min(8, 'A senha deve ter no mínimo 8 caracteres.')
     .max(128, 'A senha excede o limite permitido.'),
   termsAccepted: z.literal(true, {
-    errorMap: () => ({
-      message: 'É obrigatório aceitar os Termos de Uso.',
-    }),
+    error: 'É obrigatório aceitar os Termos de Uso.',
   }),
   privacyAccepted: z.literal(true, {
-    errorMap: () => ({
-      message: 'É obrigatório aceitar a Política de Privacidade.',
-    }),
+    error: 'É obrigatório aceitar a Política de Privacidade.',
   }),
   healthDataConsent: z.literal(true, {
-    errorMap: () => ({
-      message:
-        'É obrigatório consentir explicitamente com o tratamento de dados sensíveis de saúde (Art. 11 da LGPD).',
-    }),
+    error:
+      'É obrigatório consentir explicitamente com o tratamento de dados sensíveis de saúde (Art. 11 da LGPD).',
   }),
   termsVersion: z.string().trim().min(1).max(20).default('1.0'),
   privacyVersion: z.string().trim().min(1).max(20).default('1.0'),
@@ -86,44 +80,46 @@ router.post('/register', async (req, res, next) => {
     const ipAddress = req.ip ?? null;
     const userAgent = req.get('user-agent')?.slice(0, 300) ?? null;
 
-    const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          name: data.name,
-          email: data.email,
-          passwordHash,
+    const userWithConsent = await prisma.user.create({
+      data: {
+        name: data.name,
+        email: data.email,
+        passwordHash,
+        consents: {
+          create: {
+            termsVersion: data.termsVersion,
+            privacyVersion: data.privacyVersion,
+            healthDataConsent: true,
+            ipAddress,
+            userAgent,
+          },
         },
-        select: safeUserSelect,
-      });
-
-      const consent = await tx.userConsent.create({
-        data: {
-          userId: user.id,
-          termsVersion: data.termsVersion,
-          privacyVersion: data.privacyVersion,
-          healthDataConsent: true,
-          ipAddress,
-          userAgent,
+      },
+      select: {
+        ...safeUserSelect,
+        consents: {
+          orderBy: { acceptedAt: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            termsVersion: true,
+            privacyVersion: true,
+            healthDataConsent: true,
+            acceptedAt: true,
+            revokedAt: true,
+          },
         },
-        select: {
-          id: true,
-          termsVersion: true,
-          privacyVersion: true,
-          healthDataConsent: true,
-          acceptedAt: true,
-          revokedAt: true,
-        },
-      });
-
-      return { user, consent };
+      },
     });
 
-    const token = signAuthToken(result.user.id);
+    const { consents, ...user } = userWithConsent;
+    const consent = consents[0] ?? null;
+    const token = signAuthToken(user.id);
 
     res.status(201).json({
       token,
-      user: result.user,
-      consent: result.consent,
+      user,
+      consent,
     });
   } catch (error) {
     next(error);

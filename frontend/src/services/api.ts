@@ -61,17 +61,29 @@ async function requestJson<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(
+      `Não foi possível conectar à API (${API_BASE_URL}). Verifique se o backend está online e com CORS configurado.`,
+    );
+  }
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const firstIssue =
+      Array.isArray(data?.issues) && typeof data.issues[0]?.message === 'string'
+        ? data.issues[0].message
+        : null;
     const message =
-      typeof data?.error === 'string'
+      firstIssue ??
+      (typeof data?.error === 'string'
         ? data.error
-        : 'Não foi possível concluir a solicitação.';
+        : 'Não foi possível concluir a solicitação.');
     throw new Error(message);
   }
 

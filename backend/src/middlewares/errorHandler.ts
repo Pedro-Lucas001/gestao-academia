@@ -47,6 +47,24 @@ export function errorHandler(
       });
       return;
     }
+    if (err.code === 'P2021' || err.code === 'P2022') {
+      res.status(503).json({
+        error:
+          'Banco de dados desatualizado. Execute as migrations do Prisma (prisma migrate deploy).',
+      });
+      return;
+    }
+  }
+
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    if (env.nodeEnv !== 'test') {
+      console.error(`[DB Init Error] ${err.message}`);
+    }
+    res.status(503).json({
+      error:
+        'Não foi possível conectar ao banco de dados. Verifique DATABASE_URL e DIRECT_URL.',
+    });
+    return;
   }
 
   // Log sanitizado: nunca registra req.body, tokens, senhas ou PII
@@ -54,6 +72,14 @@ export function errorHandler(
     err instanceof Error ? err.message : 'Erro interno inesperado';
   if (env.nodeEnv !== 'test') {
     console.error(`[API Error] ${safeMessage}`);
+  }
+
+  if (err instanceof Error && err.message.startsWith('JWT_SECRET')) {
+    res.status(500).json({
+      error:
+        'Configuração de autenticação incompleta no servidor (JWT_SECRET).',
+    });
+    return;
   }
 
   res.status(500).json({

@@ -4,7 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
-import { errorHandler } from './middlewares/errorHandler.js';
+import { AppError, errorHandler } from './middlewares/errorHandler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { lgpdRouter } from './modules/lgpd/lgpd.routes.js';
 
@@ -17,11 +17,15 @@ app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || env.corsOrigins.includes(origin)) {
+      if (
+        !origin ||
+        env.corsOrigins.includes('*') ||
+        env.corsOrigins.includes(origin.replace(/\/$/, ''))
+      ) {
         callback(null, true);
         return;
       }
-      callback(new Error('Origem não permitida pela política CORS.'));
+      callback(new AppError(403, 'Origem não permitida pela política CORS.'));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -51,7 +55,7 @@ const lgpdRateLimiter = rateLimit({
   },
 });
 
-app.get('/health', (_req, res) => {
+app.get(['/health', '/api/health'], (_req, res) => {
   res.json({
     status: 'ok',
     service: 'ironfit-backend',
